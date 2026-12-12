@@ -1,0 +1,20 @@
+---
+name: zig-code-review
+description: Write or review Zig code with attention to correctness, ownership, resource lifetimes, and performance. Use when implementing Zig changes or reviewing Zig code; not for project layout decisions alone.
+---
+
+# Zig code review
+
+Read the relevant code and callers before changing or reviewing it. Use the project's Zig version and conventions; distinguish production code from test helpers and generated dependencies.
+
+When writing Zig, check the changed paths before completion: who owns each allocation or foreign handle, when borrowed data is last consumed, which lexical scope runs each `defer`, and what happens on failure. Request arenas reclaim Zig allocations; they do not extend the lifetime of foreign-library objects. Keep the smallest complete change and verify the behavior that could fail.
+
+When reviewing, trace callers, allocator lifetimes, cleanup, and error paths. For concurrency or performance concerns, identify the shared state, expensive operation, input bound, and conditions that expose the problem. Distinguish measured results from complexity analysis and hypotheses.
+
+Use [references/findings.md](references/findings.md) when reviewing foreign-library ownership, deferred serialization, worker lifetime, resource limits, or cache contention. It contains reusable patterns and synthetic examples.
+
+Ground findings in specific code evidence and explain the trigger and impact. Label them as confirmed defects, conditional risks, or style preferences. An API lifetime violation is a defect even if a library cache happens to hide it; do not claim a reproduced crash without evidence. Likewise, do not call arena-retained allocations a current request leak.
+
+Reviews are read-only by default. Record findings or change code only when the user asks. Applying this skill while implementing an authorized change does not authorize unrelated fixes.
+
+When recording or publishing examples, make them generic. Use invented identifiers and minimal synthetic snippets; omit private repository names, source excerpts, filesystem paths, URLs, issue numbers, and organization details. Permission to review private code does not authorize publishing its identifying details.
