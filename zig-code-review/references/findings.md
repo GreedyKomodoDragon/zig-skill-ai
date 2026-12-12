@@ -32,6 +32,13 @@ Each pattern records a trigger, evidence to check, impact, caveats, and a sugges
 - **Caveat:** State guaranteed to live until process exit may be safe. Describe the actual return/shutdown path before claiming an observed failure.
 - **Response:** Stop and join the worker before releasing dependencies, or use an existing structured task lifetime. A stop flag alone does not unblock a listener.
 
+### Nested acquisition while retaining a bounded-resource lease
+
+- **Trigger/evidence:** A result, connection, or permit is held until a deferred cleanup, while a later helper acquires from the same bounded pool. Trace indirect calls, fallback branches, and telemetry. Inspect the dependency's release behavior; reaching the end of a result or committing a transaction may not return its connection.
+- **Impact:** Work can wait for a resource it still holds. A single-slot pool exposes this directly; concurrent callers can exhaust a larger pool and stall until acquisition times out. Without a timeout or cancellation, the wait can be indefinite.
+- **Caveat:** Verify pool capacity, release semantics, and whether the helper actually reacquires. A helper that reuses the held connection or a result that releases on exhaustion can be safe. Nested acquisition is confirmed by source tracing; a production timeout requires separate evidence.
+- **Response:** End the owning scope before reacquiring, copying any data needed afterward, or reuse the held connection where transaction semantics allow. Keep error cleanup intact and avoid double cleanup. Increasing pool size alone does not remove the acquisition cycle. Check with a single-slot pool or controlled saturation, and include a case that releases before reacquiring.
+
 ### Resource limits after expensive work or on only one representation
 
 - **Trigger/evidence:** A size check follows object decompression, full allocation, traversal, or serialization; or disk accounting counts final packs but excludes staging files and materialized views. Compare the advertised limit to everything it is meant to bound.
@@ -73,6 +80,35 @@ return serialize(allocator, records.items);
 ```
 
 If `borrowedText` returns memory owned by `object`, serialization uses a borrow after release. Copy the retained text before release, or keep the owner alive through serialization. An arena owning `records` does not own the borrowed bytes.
+
+### Exhausted rows still hold a pool slot
+
+Assume this synthetic pool returns the connection only in `rows.deinit()`, and `fallbackCount` queries the same pool:
+
+```zig
+const rows = try pool.query("SELECT item FROM inventory");
+defer rows.deinit();
+var count: usize = 0;
+while (try rows.next()) |_| count += 1;
+return if (count == 0) try fallbackCount(pool) else count;
+```
+
+An empty result takes the fallback while the first connection is still leased. With one pool slot, the fallback cannot acquire until the outer scope exits, but that scope is waiting for the fallback. A bounded acquisition times out; an unbounded acquisition can wait indefinitely. A larger pool can encounter the same condition when concurrent callers hold all slots.
+
+Scope cleanup before the fallback, retaining only the owned count:
+
+```zig
+const count = blk: {
+    const rows = try pool.query("SELECT item FROM inventory");
+    defer rows.deinit();
+    var total: usize = 0;
+    while (try rows.next()) |_| total += 1;
+    break :blk total;
+};
+return if (count == 0) try fallbackCount(pool) else count;
+```
+
+The corrected scope releases on both success and iteration failure, and the fallback runs after release. If retaining row data instead of a scalar, copy borrowed fields before cleanup. Review both an empty result that reaches the fallback and a nonempty result that skips it; do not flag a pool whose documented contract already releases on exhaustion.
 
 ### An unnecessary allocation in an existence check
 
