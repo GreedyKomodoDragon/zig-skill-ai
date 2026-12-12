@@ -32,6 +32,13 @@ Each pattern records a trigger, evidence to check, impact, caveats, and a sugges
 - **Caveat:** State guaranteed to live until process exit may be safe. Describe the actual return/shutdown path before claiming an observed failure.
 - **Response:** Stop and join the worker before releasing dependencies, or use an existing structured task lifetime. A stop flag alone does not unblock a listener.
 
+### Retained interfaces point into moved or expired state
+
+- **Trigger/evidence:** An initializer passes a stateful interface to a consumer that stores it, then returns or copies the backing owner. Trace the interface's context pointer or random-source pointer, not just the visible owner field. Check whether the consumer retains the interface and invokes it from multiple threads.
+- **Impact:** A copied interface can still refer to the initializer's stack frame. Copying the backing state into the returned struct does not rebase that pointer. Keeping an unsynchronized mutable source alive also leaves a race when callbacks run concurrently.
+- **Caveat:** Stateless interfaces or documented copies of the backing state may be safe. A stable address fixes lifetime, not thread safety; an interface that borrows caller-owned I/O also requires that I/O to outlive all callbacks.
+- **Response:** Prefer an existing thread-safe platform source. Initialize retained state at a stable address before creating its interface, or initialize a caller-owned object in place. Release it only after consumers stop using it, including on initialization failure. Check a callback after the initializer returns and concurrent calls where supported.
+
 ### Nested acquisition while retaining a bounded-resource lease
 
 - **Trigger/evidence:** A result, connection, or permit is held until a deferred cleanup, while a later helper acquires from the same bounded pool. Trace indirect calls, fallback branches, and telemetry. Inspect the dependency's release behavior; reaching the end of a result or committing a transaction may not return its connection.
@@ -117,3 +124,15 @@ return (try loadRecord(allocator, key)) != null;
 ```
 
 If `loadRecord` allocates a record, discarding it can lose ownership. With a request arena, the memory is reclaimed at request teardown; this is not a current request leak. With a longer-lived allocator, release the record or use a nonallocating existence query. Classify the finding using the actual caller's allocator lifetime.
+
+
+### Returning an interface to local state
+
+```zig
+fn makeSource() Source {
+    var state = SourceState.init();
+    return state.interface();
+}
+```
+
+If `interface()` retains a pointer to `state`, the returned source borrows expired stack memory. Returning a struct containing both `state` and that interface does not repair the pointer. Construct the interface after its backing state has a stable address, and preserve that owner through the consumer's final call.
