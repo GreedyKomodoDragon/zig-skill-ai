@@ -9,6 +9,10 @@ Read the relevant code and callers before changing or reviewing it. Use the proj
 
 When writing Zig, check the changed paths before completion: who owns each allocation or foreign handle, when borrowed data is last consumed, which lexical scope runs each `defer`, and what happens on failure. Request arenas reclaim Zig allocations; they do not extend the lifetime of foreign-library objects. Keep the smallest complete change and verify the behavior that could fail.
 
+## Style
+
+Use [style guidance](references/style.md) when making stylistic decisions.
+
 When reviewing, trace callers, allocator lifetimes, cleanup, and error paths. Trace retained callback/interface state through returns, value copies, and thread boundaries. Track bounded-resource leases across helper calls: consuming a result does not necessarily release its pooled connection. For concurrency or performance concerns, identify the shared state, expensive operation, input bound, and conditions that expose the problem. Distinguish measured results from complexity analysis and hypotheses.
 
 Use [references/findings.md](references/findings.md) when reviewing foreign-library ownership, deferred serialization, worker lifetime, retained callback state, nested pool acquisition, resource limits, or cache contention. It contains reusable patterns and synthetic examples.
