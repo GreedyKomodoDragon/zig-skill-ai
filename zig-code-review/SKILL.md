@@ -11,7 +11,7 @@ When writing Zig, check the changed paths before completion: who owns each alloc
 
 ## Style
 
-Prefer enums and exhaustive `switch` statements for finite alternatives. Convert strings to an enum once, then switch on it instead of chaining equality checks. Use `if` for guards and boolean conditions.
+Use [style guidance](references/style.md) when making stylistic decisions.
 
 When reviewing, trace callers, allocator lifetimes, cleanup, and error paths. Trace retained callback/interface state through returns, value copies, and thread boundaries. Track bounded-resource leases across helper calls: consuming a result does not necessarily release its pooled connection. For concurrency or performance concerns, identify the shared state, expensive operation, input bound, and conditions that expose the problem. Distinguish measured results from complexity analysis and hypotheses.
 
