@@ -33,6 +33,13 @@ class SkillTests(unittest.TestCase):
     def test_metadata_and_references(self):
         validate(ROOT / "zig-code-review")
 
+    def test_review_checks_have_distinct_examples(self):
+        text = (ROOT / "zig-code-review/references/findings.md").read_text()
+        section = text.split("## Collection and data flow checks", 1)[1].split("\n## ", 1)[0]
+        checks = re.findall(r"^- \*\*(.+?)\*\*\. (.+)$", section, re.M)
+        self.assertGreaterEqual(len(set(title for title, _ in checks)), 8)
+        self.assertEqual(len(set(example for _, example in checks)), len(checks))
+
     def test_invalid_metadata_and_missing_reference_are_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
             skill = Path(temporary) / "example"

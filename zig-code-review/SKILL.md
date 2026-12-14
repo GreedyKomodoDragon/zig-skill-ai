@@ -15,7 +15,9 @@ Use [style guidance](references/style.md) when making stylistic decisions.
 
 When reviewing, trace callers, allocator lifetimes, cleanup, and error paths. Trace retained callback/interface state through returns, value copies, and thread boundaries. Track bounded-resource leases across helper calls: consuming a result does not necessarily release its pooled connection. For concurrency or performance concerns, identify the shared state, expensive operation, input bound, and conditions that expose the problem. Distinguish measured results from complexity analysis and hypotheses.
 
-Use [references/findings.md](references/findings.md) when reviewing foreign-library ownership, deferred serialization, worker lifetime, retained callback state, nested pool acquisition, resource limits, or cache contention. It contains reusable patterns and synthetic examples.
+Use [references/findings.md](references/findings.md) when reviewing foreign-library ownership, deferred serialization, worker lifetime, retained callback state, nested pool acquisition, resource limits, cache contention, collection growth, serialization, or parser state. It contains reusable patterns and synthetic examples.
+
+Rank findings by impact and reachable inputs. Treat invalid memory access or data loss as high priority. For performance, give input sizes and measured costs or a complexity argument. Keep confidence separate from severity.
 
 Ground findings in specific code evidence and explain the trigger and impact. Label them as confirmed defects, conditional risks, or style preferences. An API lifetime violation is a defect even if a library cache happens to hide it; do not claim a reproduced crash without evidence. Likewise, do not call arena-retained allocations a current request leak.
 
