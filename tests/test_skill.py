@@ -63,3 +63,16 @@ class SkillTests(unittest.TestCase):
             backups = list((home / ".codex/skill-backups").glob("*/zig-code-review/original"))
             self.assertEqual(len(backups), 1)
             self.assertEqual(backups[0].read_text(), "preserve me")
+
+    def test_error_cleanup_guidance_shows_both_exit_orders(self):
+        skill = ROOT / "zig-code-review"
+        self.assertIn("`errdefer`", (skill / "SKILL.md").read_text())
+        text = (skill / "references/findings.md").read_text()
+        section = text.split("### Error reporting after cleanup", 1)[1].split("\n### ", 1)[0]
+        self.assertIn("reverse registration order", section)
+        examples = re.findall(r"```zig\n(.*?)```", section, re.S)
+        self.assertEqual(len(examples), 2)
+        for example, expected in zip(examples, (["close", "markFailed"], ["markFailed", "close"])):
+            calls = re.findall(r"^(?:err)?defer job\.(\w+)\(\);", example, re.M)
+            self.assertEqual(calls[::-1], expected)
+            self.assertTrue(example.rstrip().endswith("try job.run();"))

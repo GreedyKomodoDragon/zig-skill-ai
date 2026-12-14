@@ -136,3 +136,25 @@ fn makeSource() Source {
 ```
 
 If `interface()` retains a pointer to `state`, the returned source borrows expired stack memory. Returning a struct containing both `state` and that interface does not repair the pointer. Construct the interface after its backing state has a stable address, and preserve that owner through the consumer's final call.
+
+### Error reporting after cleanup
+
+On an error return, Zig executes applicable `defer` and `errdefer` statements in reverse registration order within each scope. Check whether cleanup releases state or publishes a final result before the error handler uses it.
+
+```zig
+var job = try openJob();
+errdefer job.markFailed();
+defer job.close();
+try job.run();
+```
+
+If `run` fails, `close` runs first. A late update can be ignored or access released storage, depending on the handle contract. Register cleanup first so the failure update runs while the job is live.
+
+```zig
+var job = try openJob();
+defer job.close();
+errdefer job.markFailed();
+try job.run();
+```
+
+Force a failure after both registrations and assert the failure flag at close. Check that success closes once without marking failure. An error caught and converted to success does not trigger `errdefer`.
