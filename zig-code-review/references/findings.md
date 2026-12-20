@@ -60,6 +60,17 @@ Each pattern records a trigger, evidence to check, impact, caveats, and a sugges
 - **Caveat:** Complexity is not a measured latency regression. Small caches may make the existing approach adequate; moving I/O out of the lock must preserve lease and eviction safety.
 - **Response:** Measure lock wait, entry count, eviction batch size, and cold/warm latency. If justified, sort candidates once or shorten lock scope while revalidating shared state. Reuse existing structures before adding an index or cache layer.
 
+## Collection and data flow checks
+
+- **Aggregate construction cost**. Trace the whole load. Calling a linear duplicate check before each append compares up to n(n−1)/2 keys. If a map is justified, verify key ownership and ordinal updates after removal.
+- **Budget accounting**. Charge work before scanning. A filter that skips binary records after searching for a zero byte can read the entire input without spending its scan budget. Test a delimiter in the final byte and a skipped record that exceeds the remaining budget.
+- **Peak live memory**. Draw the overlap of input, temporary payload and encoded output. Two copies of a 64 MiB payload add 128 MiB before allocator overhead. Check size arithmetic before reserving storage and preserve checksums and atomic replacement.
+- **Serialization round trips**. If one helper encodes records and the next parses them to check one field, share typed records internally. Preserve validation, access checks and limits when bypassing the wire format.
+- **Ownership transfer**. When a list is discarded after duplicating its elements, consider transferring its storage with `toOwnedSlice`. Check the allocator and error cleanup. The transfer can still allocate and does not copy borrowed fields.
+- **Parser state**. A delimiter in a header may also be valid data. Test the same prefix before and inside a record, then verify the following record offset.
+- **Allocation failure**. Inject failure at each allocation in insertion and replacement. After failure, check the previous value, secondary indexes and safe teardown. An arena can hide missing cleanup in a reusable container.
+- **Loop invariants**. If every iteration opens the same immutable parent, acquire it once around the loop. Check empty inputs, snapshot consistency and whether holding it longer blocks other work.
+
 ## Generic examples
 
 ### A handle released by an inner scope
