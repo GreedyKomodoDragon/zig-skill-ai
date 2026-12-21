@@ -7,6 +7,8 @@ description: Write or review Zig code with attention to correctness, ownership, 
 
 Read the relevant code and callers before changing or reviewing it. Use the project's Zig version and conventions; distinguish production code from test helpers and generated dependencies.
 
+Keep implementation under its owning package or module. Do not add a flat bridge module at a package root to avoid the existing package path or ownership conventions; for example, put pack-owned cache code at `pack/cache.zig`, not `pack_cache.zig`. When functionality crosses package boundaries, use the owning package dependency declared in `build.zig.zon` and wire its module through `build.zig` instead of reaching into another package with a relative source import. Relative imports between modules in the same package remain normal.
+
 When writing Zig, check the changed paths before completion: who owns each allocation or foreign handle, when borrowed data is last consumed, which lexical scope runs each `defer`, and what happens on failure. Request arenas reclaim Zig allocations; they do not extend the lifetime of foreign-library objects. Keep the smallest complete change and verify the behavior that could fail.
 
 ## Style
